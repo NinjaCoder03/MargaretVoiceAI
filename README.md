@@ -2,9 +2,11 @@
 
 An interactive voice-enabled training prototype built for aged-care students to practice empathetic, consent-based communication with **Margaret**, a fictional 82-year-old resident experiencing mild memory loss and hesitation around showering.
 
-## Quick Links
-- **Live App:** https://margaret-voice-ai.streamlit.app/
+## Live App
+- [https://margaret-voice-ai.streamlit.app/](https://margaret-voice-ai.streamlit.app/)
 
+## Situation, Purpose & Problem Solved
+Aged-care trainees often struggle to build confidence with sensitive routines—like encouraging a resident who feels cold, tired, and worried about losing independence to take a shower—before entering live care settings. Standard text bots cannot judge vocal tone, and live roleplays are hard to schedule repeatedly. **Margaret AI** solves this by offering an on-demand voice simulator that reads spoken tone, adapts trust and mood, remembers promises across turns, pauses with an alert chime if a student appears distressed, and generates post-session feedback on communication, consent, and dignity.
 
 ## What It Does
 - **Voice In & Tone Detection:** Captures student speech via `st.audio_input` and uses Gemini multimodal audio analysis to transcribe words while detecting vocal tone (e.g., *Warm & Patient*, *Rushed & Firm*, *Distressed & Panicked*).
