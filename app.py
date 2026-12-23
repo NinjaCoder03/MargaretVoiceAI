@@ -282,7 +282,7 @@ if not st.session_state.escalated:
 
             response = None
             last_error = None
-            for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+            for model_name in ["gemini-2.5-flash", "gemini-3.8-flash"]:
                 try:
                     response = client.models.generate_content(
                         model=model_name,
