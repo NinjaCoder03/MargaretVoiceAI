@@ -1,4 +1,5 @@
 import json
+import time
 import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
@@ -52,6 +53,7 @@ DIFFICULTY_PROFILES = {
     "High Anxiety / Sundowning (Hard)": "You have noticeable memory loss and high anxiety/confusion. You forget things quickly, feel easily overwhelmed by rushed instructions, and need very calm, gentle, step-by-step reassurance.",
 }
 
+
 def build_margaret_prompt(difficulty_desc: str, current_trust: int) -> str:
     return f"""
 You are Margaret, a fictional 82-year-old aged-care resident.
@@ -73,6 +75,7 @@ RULES:
 Respond ONLY in JSON matching the schema.
 """
 
+
 FEEDBACK_PROMPT = """
 You are an aged-care clinical trainer. Evaluate the student's conversation with Margaret (82, mild memory loss, reluctant to shower).
 Give concise, specific feedback on:
@@ -81,6 +84,32 @@ Give concise, specific feedback on:
 3. dignity (respect, validating feelings)
 4. better_phrasing: Pick one weak or rushed moment from the student's transcript and rewrite it into a single empathetic, respectful sentence they could say instead. (If the whole session was great, give an example of an even stronger follow-up question.)
 """
+
+
+def generate_with_retry(contents, system_instruction, response_schema, models=None):
+    models = models or ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    last_error = None
+    for model_name in models:
+        for attempt in range(2):
+            try:
+                return client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                    ),
+                )
+            except Exception as e:
+                last_error = e
+                msg = str(e)
+                if ("503" in msg or "UNAVAILABLE" in msg or "429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                break
+    raise last_error
+
 
 def play_alert_chime():
     """Plays a gentle two-tone 'ti-din' notification chime using Web Audio API."""
@@ -114,6 +143,7 @@ def play_alert_chime():
         """,
         height=0,
     )
+
 
 def speak_text(text: str):
     """Speaks Margaret's reply using an Australian (en-AU) female voice when available."""
@@ -156,6 +186,7 @@ def speak_text(text: str):
         height=0,
     )
 
+
 def build_report_markdown() -> str:
     lines = [
         "# Margaret AI – Aged-Care Training Session Report",
@@ -187,6 +218,7 @@ def build_report_markdown() -> str:
             f"**Try Saying This Instead:** {fb['better_phrasing']}",
         ])
     return "\n".join(lines)
+
 
 # Initialize Session State (in-memory only for the active session)
 if "history" not in st.session_state:
@@ -280,48 +312,37 @@ if not st.session_state.escalated:
                 st.session_state.trust,
             )
 
-            response = None
-            last_error = None
-            for model_name in ["gemini-2.5-flash"]:
-                try:
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt_parts,
-                        config=types.GenerateContentConfig(
-                            system_instruction=sys_prompt,
-                            response_mime_type="application/json",
-                            response_schema={
-                                "type": "OBJECT",
-                                "properties": {
-                                    "student_transcript": {"type": "STRING"},
-                                    "detected_tone": {"type": "STRING"},
-                                    "reply": {"type": "STRING"},
-                                    "mood": {"type": "STRING"},
-                                    "trust_score": {"type": "INTEGER"},
-                                    "memory_items": {
-                                        "type": "ARRAY",
-                                        "items": {"type": "STRING"},
-                                    },
-                                    "escalate": {"type": "BOOLEAN"},
-                                },
-                                "required": [
-                                    "student_transcript",
-                                    "detected_tone",
-                                    "reply",
-                                    "mood",
-                                    "trust_score",
-                                    "memory_items",
-                                    "escalate",
-                                ],
+            try:
+                response = generate_with_retry(
+                    contents=prompt_parts,
+                    system_instruction=sys_prompt,
+                    response_schema={
+                        "type": "OBJECT",
+                        "properties": {
+                            "student_transcript": {"type": "STRING"},
+                            "detected_tone": {"type": "STRING"},
+                            "reply": {"type": "STRING"},
+                            "mood": {"type": "STRING"},
+                            "trust_score": {"type": "INTEGER"},
+                            "memory_items": {
+                                "type": "ARRAY",
+                                "items": {"type": "STRING"},
                             },
-                        ),
-                    )
-                    break
-                except Exception as e:
-                    last_error = e
-
-            if response is None:
-                st.warning(f"Error details: {type(last_error).__name__} — {str(last_error)[:250]}")
+                            "escalate": {"type": "BOOLEAN"},
+                        },
+                        "required": [
+                            "student_transcript",
+                            "detected_tone",
+                            "reply",
+                            "mood",
+                            "trust_score",
+                            "memory_items",
+                            "escalate",
+                        ],
+                    },
+                )
+            except Exception as e:
+                st.warning(f"Error details: {type(e).__name__} — {str(e)[:250]}")
                 st.stop()
 
             data = json.loads(response.text)
@@ -347,12 +368,10 @@ col1, col2 = st.columns(2)
 with col1:
     if st.button("End Session & Get Feedback", use_container_width=True, disabled=len(st.session_state.history) == 0):
         with st.spinner("Generating trainer feedback..."):
-            res = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=f"Transcript:\n{json.dumps(st.session_state.history)}",
-                config=types.GenerateContentConfig(
+            try:
+                res = generate_with_retry(
+                    contents=f"Transcript:\n{json.dumps(st.session_state.history)}",
                     system_instruction=FEEDBACK_PROMPT,
-                    response_mime_type="application/json",
                     response_schema={
                         "type": "OBJECT",
                         "properties": {
@@ -363,9 +382,10 @@ with col1:
                         },
                         "required": ["communication", "consent", "dignity", "better_phrasing"],
                     },
-                ),
-            )
-            st.session_state.feedback = json.loads(res.text)
+                )
+                st.session_state.feedback = json.loads(res.text)
+            except Exception as e:
+                st.warning(f"Feedback error: {type(e).__name__} — {str(e)[:250]}")
 
 with col2:
     if st.button("Restart Session", use_container_width=True):
