@@ -188,7 +188,7 @@ def build_report_markdown() -> str:
         ])
     return "\n".join(lines)
 
-# Session state
+# Initialize Session State (in-memory only for the active session)
 if "history" not in st.session_state:
     st.session_state.history = []
 if "mood" not in st.session_state:
@@ -210,7 +210,7 @@ if "last_spoken" not in st.session_state:
 if "difficulty" not in st.session_state:
     st.session_state.difficulty = "Moderate Memory Loss (Default)"
 
-# Sidebar: Difficulty Mode + Memory Bank
+# Sidebar: Difficulty + Memory Bank
 with st.sidebar:
     st.header("⚙️ Scenario Settings")
     selected_diff = st.selectbox(
@@ -282,7 +282,7 @@ if not st.session_state.escalated:
 
             response = None
             last_error = None
-            for model_name in ["gemini-2.5-flash", "gemini-3.8-flash"]:
+            for model_name in ["gemini-2.5-flash"]:
                 try:
                     response = client.models.generate_content(
                         model=model_name,
