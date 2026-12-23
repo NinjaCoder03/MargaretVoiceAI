@@ -1,4 +1,4 @@
-# 👵 Margaret AI – Aged-Care Communication Training Prototye
+# 👵 Margaret AI – Aged-Care Communication Training Prototype
 
 An interactive voice-enabled training prototype built for aged-care students to practice empathetic, consent-based communication with **Margaret**, a fictional 82-year-old resident experiencing mild memory loss and hesitation around showering.
 
