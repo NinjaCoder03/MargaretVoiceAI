@@ -321,7 +321,7 @@ if not st.session_state.escalated:
                     last_error = e
 
             if response is None:
-                st.warning(f"Margaret didn't catch that due to high server demand. Please try speaking again! ({type(last_error).__name__})")
+                st.warning(f"Error details: {type(last_error).__name__} — {str(last_error)[:250]}")
                 st.stop()
 
             data = json.loads(response.text)
