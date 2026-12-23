@@ -99,7 +99,7 @@ if audio is not None and not st.session_state.escalated:
                 f"Conversation history so far:\n{json.dumps(st.session_state.history)}\n\nTranscribe what the student just said (student_transcript) and reply as Margaret based on their words AND vocal tone.",
             ]
 
-           response = None
+            response = None
             last_error = None
             for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
                 try:
@@ -128,6 +128,10 @@ if audio is not None and not st.session_state.escalated:
             if response is None:
                 st.warning(f"Margaret didn't catch that due to high server demand. Please try speaking again! ({type(last_error).__name__})")
                 st.stop()
+
+            data = json.loads(response.text)
+            st.session_state.history.append({"role": "user", "text": data["student_transcript"]})
+            st.session_state.history.append({"role": "model", "text": data["reply"]})
             st.session_state.mood = data["mood"]
             st.session_state.escalated = data["escalate"]
 
