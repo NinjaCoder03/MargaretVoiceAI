@@ -90,7 +90,6 @@ st.divider()
 audio = st.audio_input("Hold or click to speak to Margaret")
 if audio is not None and not st.session_state.escalated:
     audio_bytes = audio.getvalue()
-    # Avoid re-processing the exact same recording on rerun
     if st.session_state.get("last_audio") != hash(audio_bytes):
         st.session_state.last_audio = hash(audio_bytes)
 
@@ -116,3 +115,55 @@ if audio is not None and not st.session_state.escalated:
                         },
                         "required": ["student_transcript", "reply", "mood", "escalate"],
                     },
+                ),
+            )
+
+            data = json.loads(response.text)
+            st.session_state.history.append({"role": "user", "text": data["student_transcript"]})
+            st.session_state.history.append({"role": "model", "text": data["reply"]})
+            st.session_state.mood = data["mood"]
+            st.session_state.escalated = data["escalate"]
+
+            speak_text(data["reply"])
+            st.rerun()
+
+# End Session & Feedback
+col1, col2 = st.columns(2)
+with col1:
+    if st.button("End Session & Get Feedback", use_container_width=True, disabled=len(st.session_state.history) == 0):
+        with st.spinner("Generating trainer feedback..."):
+            res = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=f"Transcript:\n{json.dumps(st.session_state.history)}",
+                config=types.GenerateContentConfig(
+                    system_instruction=FEEDBACK_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema={
+                        "type": "OBJECT",
+                        "properties": {
+                            "communication": {"type": "STRING"},
+                            "consent": {"type": "STRING"},
+                            "dignity": {"type": "STRING"},
+                        },
+                        "required": ["communication", "consent", "dignity"],
+                    },
+                ),
+            )
+            st.session_state.feedback = json.loads(res.text)
+
+with col2:
+    if st.button("Restart Session", use_container_width=True):
+        st.session_state.history = []
+        st.session_state.mood = "hesitant"
+        st.session_state.escalated = False
+        st.session_state.feedback = None
+        st.session_state.pop("last_audio", None)
+        st.rerun()
+
+# Show Feedback Scorecard
+if st.session_state.feedback:
+    st.subheader("📋 Session Feedback")
+    fb = st.session_state.feedback
+    st.success(f"**Communication:** {fb['communication']}")
+    st.success(f"**Consent:** {fb['consent']}")
+    st.success(f"**Dignity:** {fb['dignity']}")
