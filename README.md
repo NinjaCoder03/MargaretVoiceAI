@@ -4,8 +4,7 @@ An interactive voice-enabled training prototype built for aged-care students to 
 
 ## Quick Links
 - **Live App:** https://margaret-voice-ai.streamlit.app/
-- **Source Code:** https://github.com/NinjaCoder03/MargaretVoiceAI/
-- **3-Minute Demo Video:** *Add your Loom / YouTube / Drive link here*
+
 
 ## What It Does
 - **Voice In & Tone Detection:** Captures student speech via `st.audio_input` and uses Gemini multimodal audio analysis to transcribe words while detecting vocal tone (e.g., *Warm & Patient*, *Rushed & Firm*, *Distressed & Panicked*).
